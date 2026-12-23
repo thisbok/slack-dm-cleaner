@@ -1,0 +1,534 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SlackDMCleaner</title>
+<style>
+:root { color-scheme: light dark;
+  --bg: light-dark(#f4f5f3, #191b1a); --panel: light-dark(#fff, #222524);
+  --text: light-dark(#1d2321, #e6e9e7); --muted: light-dark(#5f6a66, #9aa5a0);
+  --line: light-dark(#dcdfdc, #363b39); --accent: light-dark(#17695a, #6cc5b0);
+  --on-accent: light-dark(#fff, #10201c); --hover: light-dark(#edf2f0, #2b302e);
+  --danger: light-dark(#b3261e, #f08a80); --on-danger: light-dark(#fff, #2a0d0a); }
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; height: 100vh; display: grid; grid-template: auto 1fr / 320px 1fr;
+  font: 14px/1.5 -apple-system, "Apple SD Gothic Neo", sans-serif; background: var(--bg); color: var(--text); }
+header { grid-column: 1 / -1; display: flex; gap: 12px; align-items: center; padding: 10px 20px;
+  background: var(--panel); border-bottom: 1px solid var(--line); }
+h1 { font-size: 16px; margin: 0; }
+.muted { color: var(--muted); }
+aside { display: flex; flex-direction: column; min-height: 0; background: var(--panel); border-right: 1px solid var(--line); }
+.tools { padding: 12px 16px; display: grid; gap: 8px; border-bottom: 1px solid var(--line); }
+.row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.grow { flex: 1; min-width: 0; }
+input:not([type=checkbox]), select, button { font: inherit; color: inherit; background: var(--panel);
+  border: 1px solid var(--line); border-radius: 6px; padding: 5px 10px; }
+input[type=checkbox] { accent-color: var(--accent); width: 16px; height: 16px; margin: 0; flex: none; }
+button { cursor: pointer; } button:hover:not(:disabled) { background: var(--hover); }
+button:disabled { opacity: .45; cursor: default; }
+button.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 600; }
+button.danger { background: var(--danger); border-color: var(--danger); color: var(--on-danger); font-weight: 600; }
+button.primary:hover:not(:disabled), button.danger:hover:not(:disabled) { filter: brightness(1.1); background: revert-layer; }
+button.primary:hover:not(:disabled) { background: var(--accent); } button.danger:hover:not(:disabled) { background: var(--danger); }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+#dms { overflow: auto; flex: 1; padding: 6px 8px; }
+#dms label, .msg { display: flex; gap: 10px; align-items: center; padding: 6px 8px; border-radius: 6px; cursor: pointer; }
+#dms label:hover, .msg:hover { background: var(--hover); }
+.name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.count { display: block; white-space: normal; font-size: 12px; color: var(--muted); }
+.badge { font-size: 12px; padding: 2px 10px; border-radius: 99px; border: 1px solid var(--accent); color: var(--accent); flex: none; }
+.badge.bad { border-color: var(--danger); color: var(--danger); }
+.tag { font-size: 12px; color: var(--muted); flex: none; }
+main { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+main > .tools { padding: 12px 20px; background: var(--panel); }
+#results { flex: 1; overflow: auto; padding: 16px 20px; }
+.empty { max-width: 46ch; margin: 12vh auto 0; text-align: center; color: var(--muted); }
+.group { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; margin-bottom: 10px; }
+.group > .head { display: flex; gap: 10px; align-items: center; padding: 8px 12px; }
+.head button { border: 0; background: none; padding: 2px 4px; text-align: left; font-weight: 600; }
+.list { border-top: 1px solid var(--line); padding: 4px; }
+.msg { align-items: flex-start; } .msg input { margin-top: 3px; }
+.msg time { color: var(--muted); flex: none; font-variant-numeric: tabular-nums; }
+.msg .body { flex: 1; min-width: 0; overflow-wrap: anywhere; white-space: pre-wrap; }
+footer { display: flex; gap: 12px; align-items: center; padding: 12px 20px; background: var(--panel); border-top: 1px solid var(--line); }
+#notice { margin: 12px 20px 0; padding: 10px 14px; border: 1px solid var(--line); border-left: 4px solid var(--accent);
+  border-radius: 6px; background: var(--panel); white-space: pre-wrap; max-height: 30vh; overflow: auto; }
+#notice.bad { border-left-color: var(--danger); }
+progress { width: 100%; accent-color: var(--accent); }
+dialog { border: 1px solid var(--line); border-radius: 10px; background: var(--panel); color: var(--text); width: min(420px, 90vw); padding: 20px; }
+dialog::backdrop { background: rgb(0 0 0 / .45); } dialog h2 { margin: 0 0 8px; font-size: 16px; }
+dialog input:not([type=checkbox]) { width: 100%; margin: 4px 0 16px; } dialog a { color: var(--accent); }
+#setState { min-height: 1.5em; margin: 0 0 16px; white-space: pre-wrap; } #setState.bad { color: var(--danger); } #setState.good { color: var(--accent); }
+#auto, #settings { width: min(520px, 92vw); } #auto .row label { flex: 1; } #auto .row { align-items: flex-end; flex-wrap: nowrap; }
+#auto select, #lang { width: 100%; margin: 4px 0 16px; } #autoList { max-height: 28vh; overflow: auto; border: 1px solid var(--line); border-radius: 6px; padding: 4px; margin: 4px 0 16px; }
+#autoList label, #autoOk { display: flex; gap: 10px; align-items: center; padding: 4px 8px; }
+#autoOk { padding: 0; margin-bottom: 16px; align-items: flex-start; } #autoOk input { margin-top: 3px; }
+#autoMsg { margin: 0 0 16px; white-space: pre-wrap; } #autoMsg.bad { color: var(--danger); } #autoMsg.good { color: var(--accent); } #autoMsg:empty { display: none; }
+details { margin: 0 0 16px; } summary { cursor: pointer; }
+#manifest { font-size: 12px; background: var(--bg); padding: 10px; border-radius: 6px; max-height: 180px; overflow: auto; user-select: all; -webkit-user-select: all; }
+#summary { margin: 0 0 12px; font-weight: 600; } dialog .row { justify-content: flex-end; }
+@media (max-width: 760px) { body { height: auto; grid-template: auto auto auto / 1fr; } #dms { max-height: 40vh; } footer { position: sticky; bottom: 0; } }
+</style>
+</head>
+<body>
+<header><h1>SlackDMCleaner</h1><span id="who" class="muted grow" role="status"></span><span id="autoState" class="badge" hidden></span><button id="openAuto">Auto-delete</button><button id="openSet">Settings</button></header>
+
+<aside aria-label="Choose conversations">
+  <div class="tools">
+    <input id="dmSearch" type="search" placeholder="Search by name" aria-label="Search by name">
+    <div class="row">
+      <select id="dmKind" class="grow" aria-label="Conversation type">
+        <option value="all">All conversations</option><option value="dm">1:1 DMs</option>
+        <option value="group">Group DMs</option><option value="gone">Deactivated accounts</option>
+      </select>
+      <button id="refresh">Refresh</button>
+    </div>
+    <select id="dmSort" aria-label="Sort"><option value="name">By name</option><option value="count">Most of my messages first</option></select>
+    <label class="row"><input id="dmAll" type="checkbox"><span class="grow">Select all shown</span><span id="dmCount" class="muted"></span></label>
+  </div>
+  <div id="dms"></div>
+</aside>
+
+<main>
+  <div class="tools">
+    <div class="row">
+      <label>From <input id="after" type="date"></label>
+      <label>To <input id="before" type="date"></label>
+      <select id="preset" aria-label="Quick date range">
+        <option value="">All time</option><option value="30">Older than 30 days</option><option value="90">Older than 90 days</option>
+        <option value="365">Older than 1 year</option><option value="custom" hidden>Custom</option>
+      </select>
+      <button id="scan" class="primary" disabled>Find my messages</button>
+    </div>
+  </div>
+  <div id="notice" role="status" hidden></div>
+  <div id="results"></div>
+  <footer id="pick" hidden>
+    <input id="msgSearch" type="search" placeholder="Search message text" aria-label="Search message text">
+    <button id="pickAll">Select all</button><button id="pickNone">Clear all</button>
+    <span id="picked" class="grow"></span>
+    <button id="del" class="danger">Delete</button>
+  </footer>
+  <footer id="busy" hidden>
+    <span id="busyText" style="flex:none"></span><progress id="bar" class="grow"></progress><button id="stop">Stop</button>
+  </footer>
+</main>
+
+<dialog id="confirm"><form method="dialog">
+  <h2 id="cTitle"></h2>
+  <p>Deleted messages cannot be recovered. <span id="cInfo"></span></p>
+  <label>Type <b id="cNum"></b> to continue<input id="cInput" inputmode="numeric" autocomplete="off"></label>
+  <div class="row"><button type="button" id="cNo">Cancel</button><button type="button" id="cYes" class="danger" disabled>Delete</button></div>
+</form></dialog>
+
+<dialog id="settings"><form method="dialog">
+  <h2>Slack connection</h2>
+  <p>Open your app in <a href="https://api.slack.com/apps" target="_blank" rel="noopener noreferrer">Slack app settings</a> and copy the User OAuth Token from OAuth &amp; Permissions.</p>
+  <details><summary>First time? Create a Slack app</summary>
+    <p>In Slack app settings, choose Create New App, then From a manifest. Paste the text below, create the app, and click Install to Workspace.</p>
+    <pre id="manifest">display_information:
+  name: DM Cleaner
+oauth_config:
+  scopes:
+    user:
+      - chat:write
+      - im:read
+      - im:history
+      - mpim:read
+      - mpim:history
+      - users:read
+settings:
+  org_deploy_enabled: false
+  socket_mode_enabled: false
+  token_rotation_enabled: false</pre>
+  </details>
+  <label>Slack key<input id="token" type="password" autocomplete="off" spellcheck="false"></label>
+  <p id="setState" role="status"></p>
+  <label>Language<select id="lang"></select></label>
+  <div class="row"><button type="button" id="setDel">Delete saved key</button><span class="grow"></span>
+    <button type="button" id="setClose">Close</button><button type="button" id="setCheck">Check connection</button><button type="button" id="setSave" class="primary">Save</button></div>
+</form></dialog>
+
+<dialog id="auto"><form method="dialog">
+  <h2>Auto-delete</h2>
+  <p>Deletes your matching messages in the conversations below at the scheduled time. <b>This app must be running in the menu bar</b> (you can close the window). A run missed while the app is off happens once, the next time it starts. To add conversations, close this dialog, select them in the list on the left, and open it again.</p>
+  <span>Conversations <span id="autoCount" class="muted"></span></span>
+  <div id="autoList"></div>
+  <div class="row">
+    <label>Which messages<select id="autoBy"><option value="days">Older messages</option><option value="range">Messages by date</option></select></label>
+    <label id="autoDaysBox">Older than (days)<input id="autoDays" type="number" min="1" max="3650" value="90"></label>
+    <label id="autoAfterBox">From (optional)<input id="autoAfter" type="date"></label>
+    <label id="autoBeforeBox">Through<input id="autoBefore" type="date"></label>
+  </div>
+  <div class="row">
+    <label>Repeat<select id="autoDay"><option value="once">Once</option><option value="daily" selected>Every day</option><option value="1">Every Monday</option><option value="2">Every Tuesday</option><option value="3">Every Wednesday</option><option value="4">Every Thursday</option><option value="5">Every Friday</option><option value="6">Every Saturday</option><option value="0">Every Sunday</option></select></label>
+    <label id="autoDateBox" hidden>Run date<input id="autoDate" type="date"></label>
+    <label>Run time<input id="autoTime" type="time" value="10:00"></label>
+  </div>
+  <label id="autoOk"><input id="autoAgree" type="checkbox"><span id="autoAgreeText"></span></label>
+  <p id="autoMsg" role="status"></p>
+  <div class="row"><button type="button" id="autoOff">Turn off auto-delete</button><span class="grow"></span>
+    <button type="button" id="autoClose">Close</button><button type="button" id="autoPreview">Preview messages</button><button type="button" id="autoSave" class="danger">Turn on</button></div>
+</form></dialog>
+
+<script id="lang-pack" type="application/json">{"code": "en", "text": {}, "all": [["en", "English"]]}</script>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const PER_MIN = 50, CHUNK = 300;
+
+let dms = [], groups = [], running = false, scanned = false, saved = false;
+let auto = { schedule: null };
+const autoIds = new Set();
+let counts = {};  // 대화별로 마지막에 조회한 개수
+const chosen = new Set();
+const id = (g, m) => g.id + "|" + m.ts;
+const picked = new Set();
+
+// ---- 언어: 영어로 쓰고, 언어팩에 번역이 있으면 바꾼다 (앱이 lang-pack을 채워 넣음) ----
+const LANG = JSON.parse($("lang-pack").textContent);
+const t = (english, vars = {}) => (LANG.text[english] ?? english).replace(/\{(\w+)\}/g, (all, k) => vars[k] ?? all);
+const UNITS = { message: ["{n} message", "{n} messages"], conversation: ["{n} conversation", "{n} conversations"],
+  minute: ["{n} minute", "{n} minutes"], day: ["{n} day", "{n} days"], file: ["{n} file", "{n} files"] };
+const many = (n, word) => t(UNITS[word][n === 1 ? 0 : 1], { n: n.toLocaleString() });
+const minutes = n => many(Math.ceil(n / PER_MIN), "minute");
+document.documentElement.lang = LANG.code;
+{
+  const has = k => Object.hasOwn(LANG.text, k), w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  while (w.nextNode()) { const k = w.currentNode.data.trim(); if (has(k)) w.currentNode.data = LANG.text[k]; }
+  for (const e of document.querySelectorAll("[placeholder], [aria-label]")) for (const a of ["placeholder", "aria-label"])
+    if (has(e.getAttribute(a))) e.setAttribute(a, LANG.text[e.getAttribute(a)]);
+}
+
+function el(tag, props = {}, ...kids) {
+  const e = Object.assign(document.createElement(tag), props);
+  e.append(...kids); return e;
+}
+async function api(path, body) {
+  let r;
+  try {
+    r = await fetch("/api/" + path, { method: body ? "POST" : "GET", body: body && JSON.stringify(body) });
+  } catch { throw new Error(t("The app is not responding. Quit it from the menu bar and open it again.")); }
+  const data = await r.json();
+  if (!r.ok) throw new Error(data.error);
+  return data;
+}
+function notice(text, bad) { $("notice").hidden = !text; $("notice").textContent = text || ""; $("notice").className = bad ? "bad" : ""; }
+
+// ---- 대화 목록 ----
+function visibleDms() {
+  const q = $("dmSearch").value.trim().toLowerCase(), k = $("dmKind").value;
+  const list = dms.filter(d => d.label.toLowerCase().includes(q) &&
+    (k === "all" || (k === "dm" && d.kind === "DM") || (k === "group" && d.kind !== "DM") || (k === "gone" && d.deactivated)));
+  const n = d => counts[d.id]?.n ?? -1;  // 조회한 적 없는 대화는 맨 뒤
+  return $("dmSort").value === "count" ? list.sort((a, b) => n(b) - n(a)) : list;
+}
+const periodOf = c => c.after || c.before ? t("{from} to {to}", { from: c.after || t("the beginning"), to: c.before || t("the time of the search") }) : t("all time");
+function countText(c) {
+  const day = when(c.at).slice(0, 10), [y, m, d] = day.split("-");
+  const short = +y === new Date().getFullYear() ? `${+m}/${+d}` : day;
+  return (c.after || c.before ? t("{n} (searched {day}, partial period)", { n: c.n.toLocaleString(), day: short }) : t("{n} (searched {day})", { n: c.n.toLocaleString(), day: short }));
+}
+function drawDms() {
+  const list = visibleDms();
+  $("dms").replaceChildren(...list.map(d => {
+    const box = el("input", { type: "checkbox", checked: chosen.has(d.id) });
+    box.onchange = () => { box.checked ? chosen.add(d.id) : chosen.delete(d.id); syncDms(); };
+    const c = counts[d.id], name = el("span", { className: "name", textContent: d.label });
+    if (c) name.append(el("span", { className: "count", textContent: countText(c) }));
+    return el("label", { title: `${d.label} (${d.id})` + (c ? "\n" + t("Searched {time}, {period}", { time: when(c.at), period: periodOf(c) }) : "") }, box, name,
+      el("span", { className: "tag", textContent: d.deactivated ? t("Deactivated") : d.kind === "DM" ? "" : t("Group") }),
+      ...(auto.schedule?.next_at && auto.schedule.dms.some(x => x.id === d.id) ? [el("span", { className: "badge", textContent: t("Auto-delete on") })] : []));
+  }));
+  if (!list.length) $("dms").append(el("p", { className: "muted", style: "padding:0 8px", textContent: t("No conversations match.") }));
+  syncDms();
+}
+function syncDms() {
+  const list = visibleDms(), n = list.filter(d => chosen.has(d.id)).length;
+  $("dmAll").checked = n > 0 && n === list.length; $("dmAll").indeterminate = n > 0 && n < list.length;
+  $("dmCount").textContent = t("{n} selected", { n: chosen.size });
+  $("scan").disabled = running || !chosen.size;
+}
+async function loadDms(refresh) {
+  $("refresh").disabled = true;
+  $("dms").replaceChildren(el("p", { className: "muted", style: "padding:0 8px", textContent: t("Loading conversations…") }));
+  try {
+    const r = await (refresh ? api("refresh", {}) : api("dms"));
+    counts = await api("counts"); showAuto(await api("schedule"));
+    dms = r.dms.sort((a, b) => a.label.localeCompare(b.label, LANG.code));
+    const ids = new Set(dms.map(d => d.id));
+    for (const c of chosen) if (!ids.has(c)) chosen.delete(c);
+  } catch (e) { notice(e.message, true); }
+  $("refresh").disabled = running; drawDms();
+}
+
+// ---- 메시지 ----
+const matches = g => { const q = $("msgSearch").value.trim().toLowerCase(); return q ? g.msgs.filter(m => m.text.toLowerCase().includes(q)) : g.msgs; };
+const when = ts => { const d = new Date(ts * 1000), p = n => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`; };
+
+function summaryText() {
+  const c = counts[groups[0].id], n = groups.reduce((s, g) => s + g.msgs.length, 0);
+  const text = t("{messages} of yours in {conversations}", { messages: many(n, "message"), conversations: many(groups.length, "conversation") });
+  return c ? t("{text} ({period})", { text, period: periodOf(c) }) : text;
+}
+function drawResults() {
+  const box = $("results"); box.replaceChildren();
+  const empty = t => box.append(el("p", { className: "empty", textContent: t }));
+  if (!groups.length) empty(scanned ? t("None of your messages match.") : t("Choose conversations on the left, set the dates, then click “Find my messages”. You can review each message before deleting it."));
+  else box.append(el("p", { id: "summary", textContent: summaryText() }));
+  let shown = 0;
+  for (const g of groups) {
+    const msgs = matches(g); if (!msgs.length) continue; shown++;
+    const all = el("input", { type: "checkbox", ariaLabel: t("Select all messages in {name}", { name: g.label }) });
+    const count = el("span", { className: "muted" }), list = el("div", { className: "list" });
+    const toggle = el("button", { className: "name", textContent: g.label });
+    const sync = () => {
+      const n = msgs.filter(m => picked.has(id(g, m))).length;
+      all.checked = n === msgs.length; all.indeterminate = n > 0 && n < msgs.length;
+      count.textContent = t("{n} of {total}", { n, total: msgs.length }); syncPicked();
+    };
+    let drawn = 0;
+    const more = () => {
+      const next = msgs.slice(drawn, drawn + CHUNK); drawn += next.length;
+      list.append(...next.map(m => {
+        const c = el("input", { type: "checkbox", checked: picked.has(id(g, m)) });
+        c.onchange = () => { c.checked ? picked.add(id(g, m)) : picked.delete(id(g, m)); sync(); };
+        const extra = [m.reply && t("Thread reply"), m.files && many(m.files, "file")].filter(Boolean).join(", ");
+        return el("label", { className: "msg" }, c, el("time", { textContent: when(m.ts) }),
+          el("span", { className: "body", textContent: m.text || t("(no text)") }), el("span", { className: "tag", textContent: extra }));
+      }));
+      if (drawn < msgs.length) { const b = el("button", { textContent: t("Show more ({n} left)", { n: msgs.length - drawn }) }); b.onclick = () => { b.remove(); more(); }; list.append(b); }
+    };
+    const open = () => { if (!drawn) more(); list.hidden = !g.open; toggle.ariaExpanded = String(g.open); };
+    g.open ??= groups.length <= 5;
+    toggle.onclick = () => { g.open = !g.open; open(); };
+    all.onchange = () => { for (const m of msgs) all.checked ? picked.add(id(g, m)) : picked.delete(id(g, m)); list.replaceChildren(); drawn = 0; open(); sync(); };
+    box.append(el("section", { className: "group" }, el("div", { className: "head" }, all, toggle, count), list));
+    open(); sync();
+  }
+  if (groups.length && !shown) empty(t("No messages contain that text."));
+  syncPicked();
+}
+function syncPicked() {
+  $("pick").hidden = running || !groups.length;
+  $("picked").textContent = picked.size ? t("{n} selected, about {minutes} to delete", { n: picked.size, minutes: minutes(picked.size) }) : t("No messages selected");
+  $("del").textContent = picked.size ? t("Delete {n}", { n: picked.size }) : t("Delete"); $("del").disabled = !picked.size;
+  const f = $("msgSearch").value.trim();
+  $("pickAll").textContent = f ? t("Select matches") : t("Select all"); $("pickNone").textContent = f ? t("Clear matches") : t("Clear all");
+}
+async function loadResults(keep) {
+  groups = await api("results"); counts = await api("counts"); scanned = true;
+  const ids = groups.flatMap(g => g.msgs.map(m => id(g, m)));
+  if (keep) { const s = new Set(ids); for (const p of picked) if (!s.has(p)) picked.delete(p); }
+  else { picked.clear(); ids.forEach(i => picked.add(i)); }
+  drawResults(); drawDms();
+}
+
+// ---- 작업 진행 ----
+function setRunning(on) { running = on; $("busy").hidden = !on; $("results").inert = on; $("stop").disabled = false; $("refresh").disabled = on; syncSet(); syncDms(); syncPicked(); }
+async function watch() {
+  setRunning(true);
+  let j;
+  try {
+    for (;;) {
+      j = await api("job");
+      const del = j.kind !== "scan";
+      $("bar").max = j.total || 1; $("bar").value = j.done;
+      $("busyText").textContent = (j.kind === "auto" ? t("Auto-deleting ") : del ? t("Deleting ") : t("Searching conversations ")) + `${j.done} / ${j.total}` + (del ? t(", about {minutes} left", { minutes: minutes(j.total - j.done) }) : "");
+      if (!j.running) break;
+      await new Promise(r => setTimeout(r, 500));
+    }
+    const del = j.kind !== "scan";
+    if (j.kind === "auto") showAuto(await api("schedule"));
+    await loadResults(del);
+    if (!del && (j.cancelled || j.error)) { scanned = false; drawResults(); }
+    const ok = j.done - j.failed.length, lines = [];
+    if (del) lines.push((j.kind === "auto" ? t("Auto-delete: ") : "") + t("{messages} deleted.", { messages: many(ok, "message") }) + (j.cancelled ? t(" The rest was stopped.") : ""));
+    else if (j.cancelled) lines.push(t("Search stopped."));
+    if (j.error) lines.push(t("Stopped because of an error: ") + j.error);
+    if (j.warning) lines.push(j.warning);
+    if (j.failed.length) lines.push(t("{messages} could not be deleted.", { messages: many(j.failed.length, "message") }), ...j.failed.map(f => `- ${f.label}: ${f.text || t("(no text)")} [${f.error}]`));
+    notice(lines.join("\n"), j.error || j.warning || j.failed.length);
+  } catch (e) { notice(e.message, true); }
+  setRunning(false);
+}
+async function run(path, body) {
+  notice(""); setRunning(true);  // 응답을 기다리는 동안에도 다른 작업을 막는다
+  try { await api(path, body); } catch (e) { setRunning(false); return notice(e.message, true); }
+  await watch();
+}
+
+// ---- 설정 ----
+function setState(text, cls) { $("setState").textContent = text; $("setState").className = cls || ""; }
+function syncSet(busy) {
+  $("token").placeholder = saved ? t("Using the saved key (enter a new one to replace it)") : t("Starts with xoxp-");
+  const typed = !!$("token").value.trim();
+  $("setCheck").disabled = busy || !(typed || saved); $("setSave").disabled = busy || running || !typed;
+  $("setDel").disabled = busy || running || !saved;
+}
+function showAccount(r) { saved = r.saved; $("who").textContent = r.user ? t("Connected as {user} @ {team}", r) : t("Not connected"); syncSet(); }
+const okText = r => t("Connected as {user} @ {team}", r);
+function report(r, prefix) {
+  if (r.missing.length) setState([prefix, t("Missing permissions: {list}", { list: r.missing.join(", ") }), t("Add them to your Slack app and reinstall it.")].join("\n"), "bad");
+  else setState(prefix, "good");
+}
+async function settle(text, work) {
+  setState(text); syncSet(true);
+  try { await work(); } catch (e) { setState(e.message, "bad"); }
+  syncSet();
+}
+function resetData() { showAuto({ schedule: null }); dms = []; groups = []; counts = {}; scanned = false; chosen.clear(); picked.clear(); notice(""); drawResults(); drawDms(); }
+function openSettings() { unsure(); $("token").value = ""; setState(""); syncSet(); $("settings").showModal(); }
+
+// ---- 자동 삭제 ----
+const whatText = s => s.days != null ? t("older than {days}", { days: many(s.days, "day") })
+  : s.after ? t("sent {from} through {to}", { from: s.after, to: s.before }) : t("sent through {to}", { to: s.before });
+const REPEAT = { daily: t("every day"), weekly: t("every week"), once: t("once") };
+function showAuto(r) {
+  auto = r; const s = r.schedule, l = r.last, bad = s && l && (l.errors.length || l.failed), b = $("autoState");
+  b.hidden = !s; b.className = bad ? "badge bad" : "badge"; if (!s) return;
+  b.textContent = (s.next_at ? t("Auto-delete is on, {repeat}, next run {time}", { repeat: REPEAT[s.repeat], time: when(s.next_at).slice(5) }) : t("Scheduled deletion finished")) + (bad ? t(" (last run had a problem)") : "");
+  b.title = t("{conversations}, my messages {what}", { conversations: many(s.dms.length, "conversation"), what: whatText(s) });
+}
+function autoMsg(text, cls) { $("autoMsg").textContent = text; $("autoMsg").className = cls || ""; }
+function autoStatus() {
+  const s = auto.schedule, l = auto.last;
+  if (!s) return autoMsg("");
+  const next = s.next_at ? t("Auto-delete is on. Next run: {time}", { time: when(s.next_at) }) : t("The scheduled deletion has finished.");
+  if (!l) return autoMsg(next, "good");
+  autoMsg([next, t("Last run {time}: {n} deleted", { time: when(l.at), n: l.deleted }) + (l.failed ? t(", {n} failed", { n: l.failed }) : ""), ...l.errors].join("\n"), l.errors.length || l.failed ? "bad" : "good");
+}
+const autoWhat = () => $("autoBy").value === "range"
+  ? { days: null, after: $("autoAfter").value || null, before: $("autoBefore").value }
+  : { days: +$("autoDays").value, after: null, before: null };
+function syncAuto(busy) {
+  const once = $("autoDay").value === "once"; $("autoDateBox").hidden = !once;
+  const c = autoWhat(), range = c.days === null;
+  $("autoDaysBox").hidden = range; $("autoAfterBox").hidden = $("autoBeforeBox").hidden = !range;
+  const ok = range ? !!c.before && (!c.after || c.after <= c.before) : Number.isInteger(c.days) && c.days >= 1 && c.days <= 3650;
+  $("autoCount").textContent = t("{n} selected", { n: autoIds.size });
+  const what = ok ? whatText(c) : t("(fill in the dates or days)");
+  $("autoAgreeText").textContent = (once ? t("I understand that my messages {what} will be permanently deleted at the scheduled time, without asking again.", { what })
+    : t("I understand that my messages {what} will be permanently deleted on every run, without asking again.", { what }))
+    + (range ? "" : " " + (once ? t("This includes everything that has built up so far.") : t("The first run includes everything that has built up so far.")));
+  $("autoSave").textContent = auto.schedule ? t("Save changes") : t("Turn on");
+  $("autoSave").disabled = busy || !ok || !autoIds.size || !$("autoTime").value || (once && !$("autoDate").value) || !$("autoAgree").checked;
+  $("autoPreview").disabled = busy || running || !ok || !autoIds.size;
+  $("autoOff").disabled = busy || !auto.schedule;
+}
+async function openAuto() {
+  if (!saved) return openSettings();
+  try { showAuto(await api("schedule")); } catch (e) { return notice(e.message, true); }
+  const s = auto.schedule, old = new Set(s ? s.dms.map(d => d.id) : []);
+  autoIds.clear();
+  const list = dms.filter(d => old.has(d.id) || chosen.has(d.id));
+  $("autoList").replaceChildren(...list.map(d => {
+    autoIds.add(d.id);
+    const c = el("input", { type: "checkbox", checked: true });
+    c.onchange = () => { c.checked ? autoIds.add(d.id) : autoIds.delete(d.id); $("autoAgree").checked = false; syncAuto(); };
+    return el("label", {}, c, el("span", { className: "name", textContent: d.label }), el("span", { className: "tag", textContent: s && !old.has(d.id) ? t("New") : "" }));
+  }));
+  if (!list.length) $("autoList").append(el("p", { className: "muted", style: "margin:4px 8px", textContent: t("No conversations selected.") }));
+  if (s) {
+    $("autoBy").value = s.days != null ? "days" : "range"; $("autoDays").value = s.days ?? 90;
+    $("autoAfter").value = s.after || ""; $("autoBefore").value = s.before || ""; $("autoDay").value = s.repeat === "weekly" ? s.weekday : s.repeat; $("autoDate").value = s.date || ""; $("autoTime").value = s.time; }
+  $("autoAgree").checked = false; autoStatus(); syncAuto(); $("auto").showModal();
+}
+async function autoCall(text, path, body, done) {
+  autoMsg(text); syncAuto(true);
+  try { showAuto(await api(path, body)); $("autoAgree").checked = false; autoMsg(done, "good"); drawDms(); }
+  catch (e) { autoMsg(e.message, "bad"); try { showAuto(await api("schedule")); } catch {} }
+  syncAuto();
+}
+
+// ---- 이벤트 ----
+$("openAuto").onclick = openAuto;
+$("autoClose").onclick = () => $("auto").close();
+$("auto").querySelector("form").onsubmit = e => e.preventDefault();
+$("autoDays").oninput = $("autoAfter").oninput = $("autoBefore").oninput = $("autoBy").onchange = () => { $("autoAgree").checked = false; syncAuto(); };
+$("autoDay").onchange = () => { $("autoAgree").checked = false; syncAuto(); };
+$("autoTime").oninput = $("autoDate").oninput = $("autoAgree").onchange = () => syncAuto();
+$("autoSave").onclick = () => {
+  const v = $("autoDay").value, repeat = v === "once" || v === "daily" ? v : "weekly";
+  autoCall(t("Saving…"), "schedule", { ids: [...autoIds], ...autoWhat(), time: $("autoTime").value, repeat,
+    weekday: repeat === "weekly" ? +v : null, date: repeat === "once" ? $("autoDate").value : null }, t("Saved. Auto-delete is on."));
+};
+setInterval(async () => {  // 예약 실행이 시작되거나 끝난 것을 화면에 반영
+  if (running || !saved || $("auto").open) return;
+  try { const r = await api("schedule"); if (running) return;
+    const ended = r.last && r.last.at !== auto.last?.at;  // 확인하는 사이에 시작해서 끝난 경우
+    showAuto(r); if (r.running || ended) watch();
+  } catch {}
+}, 5000);
+$("autoOff").onclick = () => autoCall(t("Turning off…"), "schedule/off", {}, t("Auto-delete is off."));
+$("autoPreview").onclick = () => {
+  $("auto").close(); chosen.clear(); autoIds.forEach(i => chosen.add(i)); drawDms();
+  const c = autoWhat(), d = new Date(); d.setDate(d.getDate() - c.days - 1);
+  $("after").value = c.after || ""; $("before").value = c.before || when(d / 1000).slice(0, 10); $("preset").value = "custom"; $("scan").click();
+};
+$("lang").append(...LANG.all.map(([code, name]) => new Option(name, code))); $("lang").value = LANG.code;
+$("lang").onchange = async () => { try { await api("lang", { lang: $("lang").value }); location.reload(); } catch (e) { setState(e.message, "bad"); } };
+$("openSet").onclick = openSettings;
+$("setClose").onclick = () => $("settings").close();
+$("settings").onclose = () => { $("token").value = ""; };
+$("token").oninput = () => { setState(""); syncSet(); };
+$("settings").querySelector("form").onsubmit = e => e.preventDefault();
+$("setCheck").onclick = () => settle(t("Connecting to Slack…"), async () => {
+  const token = $("token").value.trim(), r = await api("check", { token });
+  report(r, okText(r) + (token ? t(" (not saved yet)") : ""));
+  if (!token) { showAccount(r); if (!dms.length && !running) loadDms(); }
+});
+$("setSave").onclick = () => settle(t("Checking and saving…"), async () => {
+  const r = await api("login", { token: $("token").value });
+  $("token").value = ""; resetData(); showAccount(r); report(r, t("Saved. ") + okText(r)); loadDms();
+});
+$("setDel").onclick = () => {
+  if (!$("setDel").dataset.sure) {
+    $("setDel").dataset.sure = "1"; $("setDel").textContent = t("Click again to delete");
+    return setState(t("This deletes the Slack key from this Mac's Keychain and turns off auto-delete."), "bad");
+  }
+  unsure();
+  settle(t("Deleting…"), async () => { showAccount(await api("logout", {})); resetData(); setState(t("Saved key deleted.")); });
+};
+function unsure() { delete $("setDel").dataset.sure; $("setDel").textContent = t("Delete saved key"); }
+$("dmSearch").oninput = $("dmKind").onchange = $("dmSort").onchange = drawDms;
+$("dmAll").onchange = () => { for (const d of visibleDms()) $("dmAll").checked ? chosen.add(d.id) : chosen.delete(d.id); drawDms(); };
+$("refresh").onclick = () => loadDms(true);
+$("preset").onchange = () => {
+  const n = $("preset").value; $("after").value = "";
+  if (!n) { $("before").value = ""; return; }
+  const d = new Date(); d.setDate(d.getDate() - n - 1);  // 종료일은 그날을 포함하므로 하루 더 뺀다
+  $("before").value = when(d / 1000).slice(0, 10);
+};
+$("after").onchange = $("before").onchange = () => { $("preset").value = $("after").value || $("before").value ? "custom" : ""; };
+$("scan").onclick = () => { $("msgSearch").value = ""; run("scan", { ids: [...chosen], after: $("after").value, before: $("before").value }); };
+$("msgSearch").oninput = drawResults;
+const pickAll = on => { for (const g of groups) for (const m of matches(g)) on ? picked.add(id(g, m)) : picked.delete(id(g, m)); drawResults(); };
+$("pickAll").onclick = () => pickAll(true); $("pickNone").onclick = () => pickAll(false);
+$("stop").onclick = () => { $("stop").disabled = true; api("cancel", {}).catch(e => notice(e.message, true)); };
+$("del").onclick = () => {
+  const n = picked.size, chats = new Set([...picked].map(p => p.split("|")[0])).size;
+  $("cTitle").textContent = t("Delete {messages}?", { messages: many(n, "message") }); $("cInfo").textContent = t("This covers {conversations} and takes about {minutes}.", { conversations: many(chats, "conversation"), minutes: minutes(n) });
+  $("cNum").textContent = n; $("cInput").value = ""; $("cYes").disabled = true; $("confirm").showModal(); $("cInput").focus();
+};
+$("cInput").oninput = () => { $("cYes").disabled = $("cInput").value.trim() !== String(picked.size); };
+$("cNo").onclick = () => $("confirm").close();
+$("cYes").onclick = () => { $("confirm").close(); run("delete", { items: [...picked].map(p => p.split("|")) }); };
+$("confirm").querySelector("form").onsubmit = e => { e.preventDefault(); if (!$("cYes").disabled) $("cYes").click(); };
+
+drawResults();
+(async () => {
+  try {
+    const r = await api("check", {}); showAccount(r); drawDms();
+    if (!r.saved) return openSettings();
+    if (r.missing.length) notice(t("Some features may fail because permissions are missing: ") + r.missing.join(", "), true);
+  } catch (e) { saved = true; $("who").textContent = t("Connection failed"); drawDms(); syncSet(); return notice(e.message + t("\nCheck the key and connection in Settings."), true); }
+  await loadDms();
+  try { const j = await api("job"); if (j.running) await watch(); else if (j.kind) await loadResults(true); } catch (e) { notice(e.message, true); }
+})();
+</script>
+</body>
+</html>
