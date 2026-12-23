@@ -35,6 +35,7 @@ Instructions for creating a Slack key are in the app's **Settings** window. You 
 - A run missed while the app was off or the computer was asleep happens once, after the app starts or the computer wakes.
 - If automatic deletion is on, the app starts without showing its window. Open the app again to show it.
 - A `!` next to the icon (macOS) or a red icon (Windows) means the last automatic deletion had a problem.
+- Conversations where a search of all time found none of your messages are hidden from the list. Clear **Hide conversations with 0 messages** to show them.
 - You cannot delete other people's messages, deletion cannot be undone, and attached files stay in Slack.
 
 ## Performance and rate limits

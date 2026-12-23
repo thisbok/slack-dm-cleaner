@@ -86,6 +86,7 @@ details { margin: 0 0 16px; } summary { cursor: pointer; }
       <button id="refresh">Refresh</button>
     </div>
     <select id="dmSort" aria-label="Sort"><option value="name">By name</option><option value="count">Most of my messages first</option></select>
+    <label class="row"><input id="hideEmpty" type="checkbox" checked><span class="grow">Hide conversations with 0 messages</span><span id="hiddenCount" class="muted"></span></label>
     <label class="row"><input id="dmAll" type="checkbox"><span class="grow">Select all shown</span><span id="dmCount" class="muted"></span></label>
   </div>
   <div id="dms"></div>
@@ -218,9 +219,14 @@ async function api(path, body) {
 function notice(text, bad) { $("notice").hidden = !text; $("notice").textContent = text || ""; $("notice").className = bad ? "bad" : ""; }
 
 // ---- 대화 목록 ----
+// 전체 기간을 조회해 0개였던 대화만 숨긴다. 일부 기간만 조회했거나 자동 삭제 대상이면 계속 보여준다.
+function isHidden(d) {
+  const c = counts[d.id];
+  return $("hideEmpty").checked && !!c && c.n === 0 && !c.after && !c.before && !auto.schedule?.dms.some(x => x.id === d.id);
+}
 function visibleDms() {
   const q = $("dmSearch").value.trim().toLowerCase(), k = $("dmKind").value;
-  const list = dms.filter(d => d.label.toLowerCase().includes(q) &&
+  const list = dms.filter(d => !isHidden(d) && d.label.toLowerCase().includes(q) &&
     (k === "all" || (k === "dm" && d.kind === "DM") || (k === "group" && d.kind !== "DM") || (k === "gone" && d.deactivated)));
   const n = d => counts[d.id]?.n ?? -1;  // 조회한 적 없는 대화는 맨 뒤
   return $("dmSort").value === "count" ? list.sort((a, b) => n(b) - n(a)) : list;
@@ -232,6 +238,9 @@ function countText(c) {
   return (c.after || c.before ? t("{n} (searched {day}, partial period)", { n: c.n.toLocaleString(), day: short }) : t("{n} (searched {day})", { n: c.n.toLocaleString(), day: short }));
 }
 function drawDms() {
+  const hidden = dms.filter(isHidden);
+  for (const d of hidden) chosen.delete(d.id);  // 보이지 않는 대화가 선택된 채 남지 않게 한다
+  $("hiddenCount").textContent = hidden.length ? t("{n} hidden", { n: hidden.length }) : "";
   const list = visibleDms();
   $("dms").replaceChildren(...list.map(d => {
     const box = el("input", { type: "checkbox", checked: chosen.has(d.id) });
@@ -494,7 +503,7 @@ $("setDel").onclick = () => {
   settle(t("Deleting…"), async () => { showAccount(await api("logout", {})); resetData(); setState(t("Saved key deleted.")); });
 };
 function unsure() { delete $("setDel").dataset.sure; $("setDel").textContent = t("Delete saved key"); }
-$("dmSearch").oninput = $("dmKind").onchange = $("dmSort").onchange = drawDms;
+$("dmSearch").oninput = $("dmKind").onchange = $("dmSort").onchange = $("hideEmpty").onchange = drawDms;
 $("dmAll").onchange = () => { for (const d of visibleDms()) $("dmAll").checked ? chosen.add(d.id) : chosen.delete(d.id); drawDms(); };
 $("refresh").onclick = () => loadDms(true);
 $("preset").onchange = () => {

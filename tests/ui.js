@@ -36,6 +36,11 @@ window.addEventListener("load", async () => {
   $("dmAll").click(); $("scan").click(); await until(() => !running && groups.length === 2, "search");
   await same($("summary").textContent, "4 messages of yours in 2 conversations (all time)");
   await same(document.title, "SlackDMCleaner");  // 메시지 안의 HTML이 실행되지 않음
+  const listed = () => $("dms").querySelectorAll("label").length;
+  await same(`${listed()} ${$("hiddenCount").textContent} ${chosen.size}`, "2 1 hidden 2");  // 0개인 대화는 숨기고 선택도 푼다
+  $("hideEmpty").click(); await same(listed(), 3); $("hideEmpty").click(); await same(listed(), 2);
+  const zero = Object.values(counts).find(c => c.n === 0);
+  zero.before = "2026-01-01"; drawDms(); await same(listed(), 3); zero.before = null; drawDms();  // 일부 기간만 조회했으면 보여준다
   type("msgSearch", "reply"); $("pickNone").click(); type("msgSearch", "");
   $("del").click(); type("cInput", "2"); await same($("cYes").disabled, true); type("cInput", "3"); $("cYes").click();
   await until(() => !running && $("notice").textContent, "delete");
