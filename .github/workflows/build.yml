@@ -1,0 +1,72 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - run: rustup update stable --no-self-update && rustup default stable
+      - name: Test
+        run: cargo test --locked -- --include-ignored
+      - name: Test the window with a fake Slack
+        run: cargo run --locked --features demo
+        env:
+          DEMO_SCRIPT: tests/ui.js
+
+      - name: Package (macOS, Apple silicon and Intel)
+        if: runner.os == 'macOS'
+        run: |
+          rustup target add aarch64-apple-darwin x86_64-apple-darwin
+          UNIVERSAL=1 ./build.sh
+          mkdir out
+          ditto -c -k --keepParent dist/SlackDMCleaner.app out/SlackDMCleaner-macos.zip
+      - name: Package (Windows x64)
+        if: runner.os == 'Windows'
+        run: |
+          cargo build --release --locked
+          mkdir out
+          copy target/release/slack-dm-cleaner.exe out/SlackDMCleaner-windows-x64.exe
+      - name: Check that the packaged app starts
+        shell: bash
+        run: |
+          if [ "$RUNNER_OS" = macOS ]; then app=dist/SlackDMCleaner.app/Contents/MacOS/slack-dm-cleaner; else app=out/SlackDMCleaner-windows-x64.exe; fi
+          "$app" & pid=$!
+          sleep 8
+          kill -0 $pid
+          kill $pid
+      - uses: actions/upload-artifact@v7
+        with:
+          name: SlackDMCleaner-${{ runner.os }}
+          path: out/*
+          if-no-files-found: error
+
+  # v0.1.0 같은 태그를 올리면 두 OS의 파일을 Releases에 게시한다
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          merge-multiple: true
+          path: out
+      - run: gh release create "$GITHUB_REF_NAME" out/* --repo "$GITHUB_REPOSITORY" --generate-notes
+        env:
+          GH_TOKEN: ${{ github.token }}

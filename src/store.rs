@@ -1,68 +1,57 @@
-//! 키체인과 파일 저장. 형식과 위치가 Python 간단 버전과 같아 서로 이어 쓸 수 있다.
+//! 키체인과 파일 저장. 형식과 위치가 macOS에서는 Python 간단 버전과 같아 서로 이어 쓸 수 있다.
 use crate::dm::{Dm, Who};
 use crate::slack::{Error, Result, bad};
-use crate::tr;
+use crate::{platform, tr};
 use chrono::{DateTime, Datelike, Days, Local, NaiveDate, NaiveTime, TimeZone};
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use std::collections::BTreeMap;
 use std::fs;
 use std::io::{ErrorKind, Write};
-use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt};
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
 use std::sync::Mutex;
 
-const SERVICE: &str = "slack-dm-cleaner";
-const ACCOUNT: &str = "user-token";
-const SECURITY: &str = "/usr/bin/security";
-
 pub enum Keychain {
+    /// macOS 키체인 또는 Windows 자격 증명 관리자. 값은 항목 이름.
     #[cfg_attr(feature = "demo", allow(dead_code))]
-    Mac,
-    /// 테스트와 demo 전용. 실제 키체인에 닿지 않는다.
+    System(&'static str),
+    /// 테스트와 demo 전용. 실제 키 저장소에 닿지 않는다.
     #[allow(dead_code)]
     Memory(Mutex<Option<String>>),
 }
 
 impl Keychain {
     pub fn load(&self) -> Option<String> {
-        if let Keychain::Memory(m) = self {
-            return m.lock().unwrap().clone();
+        match self {
+            Keychain::Memory(m) => m.lock().unwrap().clone(),
+            Keychain::System(service) => {
+                platform::load_key(service).map(|t| t.trim().to_string()).filter(|t| !t.is_empty())
+            }
         }
-        let out = Command::new(SECURITY).args(["find-generic-password", "-s", SERVICE, "-a", ACCOUNT, "-w"]).output().ok()?;
-        let token = String::from_utf8(out.stdout).ok()?.trim().to_string();
-        (out.status.success() && !token.is_empty()).then_some(token)
     }
 
     /// `token`은 check_token_format을 통과한 값이어야 한다.
     pub fn save(&self, token: &str) -> Result<()> {
-        if let Keychain::Memory(m) = self {
-            *m.lock().unwrap() = Some(token.into());
+        let saved = match self {
+            Keychain::Memory(m) => {
+                *m.lock().unwrap() = Some(token.into());
+                true
+            }
+            Keychain::System(service) => platform::save_key(service, token).is_ok(),
+        };
+        if saved && self.load().as_deref() == Some(token) {
             return Ok(());
         }
-        // 토큰이 프로세스 목록에 보이지 않도록 인자가 아닌 stdin으로 전달
-        let run = || -> std::io::Result<()> {
-            let mut child = Command::new(SECURITY)
-                .arg("-i").stdin(Stdio::piped()).stdout(Stdio::null()).stderr(Stdio::null()).spawn()?;
-            let line = format!("add-generic-password -U -s {SERVICE} -a {ACCOUNT} -w {token}\n");
-            child.stdin.take().unwrap().write_all(line.as_bytes())?;
-            child.wait().map(|_| ())
-        };
-        if run().is_err() || self.load().as_deref() != Some(token) {
-            return Err(Error::System(tr!("Could not save the key in the Keychain.")));
-        }
-        Ok(())
+        Err(Error::System(tr!("Could not save the key on this computer.")))
     }
 
     pub fn delete(&self) -> Result<()> {
-        if let Keychain::Memory(m) = self {
-            *m.lock().unwrap() = None;
-            return Ok(());
+        match self {
+            Keychain::Memory(m) => *m.lock().unwrap() = None,
+            Keychain::System(service) => platform::delete_key(service),
         }
-        let _ = Command::new(SECURITY).args(["delete-generic-password", "-s", SERVICE, "-a", ACCOUNT]).output();
         match self.load() {
             None => Ok(()),
-            Some(_) => Err(Error::System(tr!("Could not delete the key from the Keychain."))),
+            Some(_) => Err(Error::System(tr!("Could not delete the key from this computer."))),
         }
     }
 }
@@ -205,11 +194,12 @@ impl Store {
 
     fn write(&self, name: &str, data: &impl Serialize) -> Result<()> {
         let run = || -> std::io::Result<()> {
-            fs::DirBuilder::new().recursive(true).mode(0o700).create(&self.dir)?;
+            platform::create_private_dir(&self.dir)?;
             let tmp = self.path(&format!("{name}.tmp"));
-            let mut f = fs::OpenOptions::new().write(true).create(true).truncate(true).mode(0o600).open(&tmp)?;
+            let mut f = platform::create_private_file(&tmp)?;
             f.write_all(&serde_json::to_vec(data)?)?;
             f.sync_all()?;
+            drop(f); // Windows에서는 닫은 뒤에 이름을 바꾼다
             fs::rename(tmp, self.path(name))
         };
         run().map_err(|e| Error::System(tr!("Could not save {name}: {e}", name, e)))
@@ -253,7 +243,7 @@ impl Store {
     }
 
     pub fn load_schedule(&self) -> Result<Option<Schedule>> {
-        let hint = |e: Error| Error::System(tr!("Could not read the auto-delete settings. Turn off auto-delete in the menu bar and set it up again. ({e})", e));
+        let hint = |e: Error| Error::System(tr!("Could not read the auto-delete settings. Turn off auto-delete from the app icon's menu and set it up again. ({e})", e));
         let Some(s) = self.read::<Schedule>("schedule.json").map_err(hint)? else { return Ok(None) };
         s.next_run(0).and_then(|_| s.message_range(0)).map_err(hint)?;
         Ok(Some(s))

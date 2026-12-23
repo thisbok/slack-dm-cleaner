@@ -2,32 +2,39 @@
 
 **English** | [한국어](README.ko.md)
 
-A macOS menu bar app, written in Rust, that deletes the Slack direct messages and group DMs that you sent. Pick messages by hand or schedule automatic deletion.
+A menu bar app for macOS and tray app for Windows, written in Rust, that deletes the Slack direct messages and group DMs that you sent. Pick messages by hand or schedule automatic deletion.
 A simple Python version is in a separate repository: [slack-dm-cleaner](https://github.com/thisbok/slack-dm-cleaner).
 
 The app starts in English. You can switch to Korean in **Settings**.
 
 ## Install
 
-```sh
-./build.sh
-cp -R dist/SlackDMCleaner.app /Applications/
-open /Applications/SlackDMCleaner.app
-```
+Download the file for your system from [Releases](https://github.com/thisbok/slack-dm-cleaner-app/releases).
 
-Requires macOS 14.5 or later, Rust (cargo) 1.92 or later, and the Xcode Command Line Tools. Click the speech bubble icon in the menu bar and choose **Open** to show the window.
-To start the app at login, add it to Login Items in System Settings.
+| System | File | Install |
+|---|---|---|
+| macOS 14.5 or later (Apple silicon and Intel) | `SlackDMCleaner-macos.zip` | Unzip it and move the app to Applications |
+| Windows 10 or 11 (64-bit) | `SlackDMCleaner-windows-x64.exe` | No installation. Put it in a folder of your choice and run it |
+
+The files are not signed with a paid developer certificate, so the system warns you the first time:
+
+- **macOS:** After the warning, choose **Open Anyway** in System Settings > Privacy & Security.
+- **Windows:** If SmartScreen appears, choose **More info** > **Run anyway**.
+
+Click the speech bubble icon to open the app: in the menu bar on macOS (then choose **Open**), or in the notification area of the taskbar on Windows. On Windows the icon may be behind the `^` arrow, and a right-click opens the menu.
+
+On Windows the app needs the Microsoft Edge WebView2 Runtime. Windows 11 includes it, and so do most Windows 10 PCs. If it is missing, the app tells you where to get it.
+
+To start the app at login, add it to Login Items in System Settings (macOS), or put a shortcut in the folder that opens with `Win+R` > `shell:startup` (Windows).
 
 Instructions for creating a Slack key are in the app's **Settings** window. You need a User OAuth Token (`xoxp-...`), not a bot token.
 
-The app has no Apple Developer signature, so a copy built on one Mac may be blocked on another. Build it on the Mac where you will use it.
-
 ## Behavior
 
-- Closing the window leaves the app running in the menu bar. Automatic deletion runs while the app is running.
-- A run missed while the app was off or the Mac was asleep happens once, after the app starts or the Mac wakes.
+- Closing the window leaves the app running in the menu bar or tray. Automatic deletion runs while the app is running.
+- A run missed while the app was off or the computer was asleep happens once, after the app starts or the computer wakes.
 - If automatic deletion is on, the app starts without showing its window. Open the app again to show it.
-- A `!` next to the menu bar icon means the last automatic deletion had a problem.
+- A `!` next to the icon (macOS) or a red icon (Windows) means the last automatic deletion had a problem.
 - You cannot delete other people's messages, deletion cannot be undone, and attached files stay in Slack.
 
 ## Performance and rate limits
@@ -58,28 +65,40 @@ Minimum time to delete, calculated from the request interval:
 
 ## Stored data
 
-- Key: macOS Keychain (`slack-dm-cleaner`)
-- `~/Library/Application Support/slack-dm-cleaner/`: account ID, message counts per conversation, the schedule (including conversation names), the last result and the chosen language. Message text is never stored.
+| | macOS | Windows |
+|---|---|---|
+| Key | Keychain (`slack-dm-cleaner`) | Credential Manager (`slack-dm-cleaner`) |
+| Data folder | `~/Library/Application Support/slack-dm-cleaner/` | `%LOCALAPPDATA%\SlackDMCleaner\` |
 
-The location and format match the Python version, so the key and schedule carry over. To avoid overlapping runs, **do not run both at the same time.**
+The data folder holds the account ID, message counts per conversation, the schedule (including conversation names), the last result and the chosen language. Message text is never stored.
+
+On macOS, the location and format match the Python version, so the key and schedule carry over. To avoid overlapping runs, **do not run both at the same time.**
 
 ## Development
 
 ```sh
 cargo test                    # tests against a fake Slack server
-cargo test -- --ignored       # checks a real HTTPS connection (needs internet)
+cargo test -- --ignored       # checks real HTTPS (needs internet) and the system key store
 cargo run --features demo     # runs the app with a fake Slack (never your key or the real Slack)
+./build.sh                    # macOS: builds dist/SlackDMCleaner.app
+cargo build --release         # Windows: builds target\release\slack-dm-cleaner.exe
 ```
+
+You need Rust 1.92 or later, plus the Xcode Command Line Tools (macOS) or the Visual Studio C++ Build Tools (Windows).
+
+GitHub Actions tests and builds both systems on every pull request and every push to `main`. Pushing a tag such as `v0.1.0` also publishes the files to Releases.
 
 | File | Contents |
 |---|---|
 | `src/slack.rs` | API calls, retries, rate limit handling |
 | `src/dm.rs` | Listing DMs, finding and deleting messages |
-| `src/store.rs` | Keychain, files, schedule calculation |
+| `src/store.rs` | Key, files, schedule calculation |
+| `src/platform.rs` | Differences between macOS and Windows |
 | `src/app.rs` | Running jobs and automatic deletion |
-| `src/main.rs` | Menu bar and window |
+| `src/main.rs` | Menu bar, tray and window |
 | `src/lang.rs`, `lang/` | Languages |
 | `ui.html` | User interface |
+| `tests/ui.js` | Test of the real window with a fake Slack |
 
 ### Adding a language
 

@@ -153,7 +153,7 @@ settings:
 
 <dialog id="auto"><form method="dialog">
   <h2>Auto-delete</h2>
-  <p>Deletes your matching messages in the conversations below at the scheduled time. <b>This app must be running in the menu bar</b> (you can close the window). A run missed while the app is off happens once, the next time it starts. To add conversations, close this dialog, select them in the list on the left, and open it again.</p>
+  <p>Deletes your matching messages in the conversations below at the scheduled time. <b>This app must be running</b> (you can close the window). A run missed while the app is off happens once, the next time it starts. To add conversations, close this dialog, select them in the list on the left, and open it again.</p>
   <span>Conversations <span id="autoCount" class="muted"></span></span>
   <div id="autoList"></div>
   <div class="row">
@@ -210,7 +210,7 @@ async function api(path, body) {
   let r;
   try {
     r = await fetch("/api/" + path, { method: body ? "POST" : "GET", body: body && JSON.stringify(body) });
-  } catch { throw new Error(t("The app is not responding. Quit it from the menu bar and open it again.")); }
+  } catch { throw new Error(t("The app is not responding. Quit it from the app icon's menu and open it again.")); }
   const data = await r.json();
   if (!r.ok) throw new Error(data.error);
   return data;
@@ -488,7 +488,7 @@ $("setSave").onclick = () => settle(t("Checking and saving…"), async () => {
 $("setDel").onclick = () => {
   if (!$("setDel").dataset.sure) {
     $("setDel").dataset.sure = "1"; $("setDel").textContent = t("Click again to delete");
-    return setState(t("This deletes the Slack key from this Mac's Keychain and turns off auto-delete."), "bad");
+    return setState(t("This deletes the Slack key from this computer and turns off auto-delete."), "bad");
   }
   unsure();
   settle(t("Deleting…"), async () => { showAccount(await api("logout", {})); resetData(); setState(t("Saved key deleted.")); });

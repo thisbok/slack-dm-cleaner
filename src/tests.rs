@@ -6,7 +6,6 @@ use crate::slack::{Error, Slack};
 use crate::store::{Count, Counts, Keychain, LastRun, Repeat, Schedule, Store, Target, date_range};
 use chrono::{Local, TimeZone};
 use serde_json::{Value, json};
-use std::os::unix::fs::PermissionsExt;
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -269,7 +268,8 @@ fn counts_persist_and_merge() {
     assert_eq!(again.counts(), json!({"D1": 3, "D2": 1, "G1": 0}));
     assert_eq!(again.get("counts")["D2"]["before"], "2020-01-01");
     let file = again.app.store.dir().join("counts.json");
-    assert_eq!(std::fs::metadata(&file).unwrap().permissions().mode() & 0o777, 0o600);
+    #[cfg(unix)]
+    assert_eq!(std::os::unix::fs::PermissionsExt::mode(&std::fs::metadata(&file).unwrap().permissions()) & 0o777, 0o600);
     assert!(!std::fs::read_to_string(&file).unwrap().contains("bye"));
     assert!(again.app.store.load_counts("T1:OTHER").is_empty());
     std::fs::write(&file, "{broken").unwrap();
@@ -463,7 +463,7 @@ fn language_pack_fills_and_falls_back_to_english() {
 #[test]
 fn language_packs_are_complete() {
     let page = include_str!("../ui.html");
-    let rust = [include_str!("app.rs"), include_str!("dm.rs"), include_str!("main.rs"), include_str!("slack.rs"), include_str!("store.rs")].concat();
+    let rust = [include_str!("app.rs"), include_str!("dm.rs"), include_str!("main.rs"), include_str!("platform.rs"), include_str!("slack.rs"), include_str!("store.rs")].concat();
     let literals = |src: &str, call: &str| -> Vec<String> {
         src.match_indices(call).filter(|(i, _)| !src[..*i].ends_with(|c: char| c.is_alphanumeric() || "_$.".contains(c)))
             .map(|(i, _)| {
@@ -486,6 +486,20 @@ fn language_packs_are_complete() {
             assert_eq!(names(key), names(text), "{}: {key}", pack.code);
         }
     }
+}
+
+/// 이 컴퓨터의 실제 키 저장소를 별도 이름으로 확인한다. 앱이 쓰는 항목은 건드리지 않는다.
+#[test]
+#[ignore = "실제 키 저장소 사용"]
+fn system_key_store_works() {
+    let k = Keychain::System("slack-dm-cleaner-selftest");
+    k.delete().unwrap();
+    for token in ["xoxp-1-first", "xoxp-2-second"] {
+        k.save(token).unwrap();
+        assert_eq!(k.load().as_deref(), Some(token));
+    }
+    k.delete().unwrap();
+    assert_eq!(k.load(), None);
 }
 
 /// 실제 HTTPS 인증서 확인. 가짜 키라서 Slack이 거절하는 것까지가 정상이다: cargo test -- --ignored

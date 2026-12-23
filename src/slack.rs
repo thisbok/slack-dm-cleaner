@@ -16,7 +16,7 @@ pub enum Error {
     Slack(String, String, Option<String>),
     /// 사용자가 고칠 수 있는 입력이나 상태 문제
     Bad(String),
-    /// 파일, 키체인 등 이 Mac의 문제
+    /// 파일, 키 저장소 등 이 컴퓨터의 문제
     System(String),
     Cancelled,
 }

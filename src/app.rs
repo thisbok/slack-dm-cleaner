@@ -458,7 +458,7 @@ impl App {
                 let result = if has_token {
                     app.run_schedule(slack, &s, &mut run)
                 } else {
-                    Err(Error::System(tr!("Could not read the Slack key from the Keychain.")))
+                    Err(Error::System(tr!("Could not read the saved Slack key.")))
                 };
                 match &result {
                     Ok(()) => {}
