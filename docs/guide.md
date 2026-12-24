@@ -1,6 +1,6 @@
 **English** | [한국어](guide.ko.md)
 
-# User guide
+# Slack DM Cleaner user guide: how to delete your Slack DMs
 
 The names and messages in the pictures are made up. To install the app, see the [README](../README.md#install).
 

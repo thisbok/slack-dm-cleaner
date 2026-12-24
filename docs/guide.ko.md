@@ -1,6 +1,6 @@
 [English](guide.md) | **한국어**
 
-# 사용 안내
+# Slack DM Cleaner 사용 안내: 슬랙 DM 삭제하는 방법
 
 그림에 나오는 이름과 메시지는 지어낸 것입니다. 설치 방법은 [README](../README.ko.md#설치)를 보세요.
 

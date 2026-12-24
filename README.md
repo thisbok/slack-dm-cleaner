@@ -1,9 +1,14 @@
-# slack-dm-cleaner-app
+# Slack DM Cleaner: bulk delete your Slack messages in DMs
 
 **English** | [한국어](README.ko.md)
 
-A menu bar app for macOS and tray app for Windows, written in Rust, that deletes the Slack direct messages and group DMs that you sent. Pick messages by hand or schedule automatic deletion.
-A simple Python version is in a separate repository: [slack-dm-cleaner](https://github.com/thisbok/slack-dm-cleaner).
+**Slack DM Cleaner** is a free, open-source desktop app for **macOS and Windows** that deletes the Slack messages you sent in direct messages and group DMs. Slack itself only lets you delete messages one by one. This app finds them all, lets you review them, and deletes the ones you choose.
+
+- **Bulk delete Slack DMs:** find your messages in many conversations at once, including thread replies
+- **Delete by date:** all time, a date range, or messages older than 30 days, 90 days or 1 year
+- **Auto-delete on a schedule:** once, every day or every week
+- **DMs with deactivated accounts:** list and clean them up separately
+- **Private:** runs on your computer and talks only to Slack. Your key stays in the macOS Keychain or Windows Credential Manager
 
 The app starts in English. You can switch to Korean in **Settings**.
 
@@ -13,7 +18,7 @@ The app starts in English. You can switch to Korean in **Settings**.
 
 ## Install
 
-Download the file for your system from [Releases](https://github.com/thisbok/slack-dm-cleaner-app/releases).
+Download the file for your system from [Releases](https://github.com/thisbok/slack-dm-cleaner/releases).
 
 | System | File | Install |
 |---|---|---|
@@ -41,6 +46,23 @@ To create a Slack key, follow the [user guide](docs/guide.md#1-connect-slack). Y
 - A `!` next to the icon (macOS) or a red icon (Windows) means the last automatic deletion had a problem.
 - Conversations where a search of all time found none of your messages are hidden from the list. Clear **Hide conversations with 0 messages** to show them.
 - You cannot delete other people's messages, deletion cannot be undone, and attached files stay in Slack.
+
+## Common questions
+
+**How do I delete all my messages in a Slack DM?**
+Select the conversation, leave the range at **All time**, click **Find my messages**, then **Delete**. See the [user guide](docs/guide.md) for each step.
+
+**Does it delete messages for the other person too?**
+Yes. A message you delete disappears from the conversation for everyone. You cannot delete messages that the other person sent.
+
+**Can deleted Slack messages be recovered?**
+Not with this app. Depending on your workspace's plan and retention settings, administrators may still have copies, for example in exports.
+
+**Does it work in channels?**
+No. It only handles direct messages and group DMs.
+
+**Do I need to be a workspace admin?**
+No, but some workspaces require an administrator to approve new Slack apps or do not allow members to delete messages.
 
 ## Performance and rate limits
 
@@ -76,8 +98,6 @@ Minimum time to delete, calculated from the request interval:
 | Data folder | `~/Library/Application Support/slack-dm-cleaner/` | `%LOCALAPPDATA%\SlackDMCleaner\` |
 
 The data folder holds the account ID, message counts per conversation, the schedule (including conversation names), the last result and the chosen language. Message text is never stored.
-
-On macOS, the location and format match the Python version, so the key and schedule carry over. To avoid overlapping runs, **do not run both at the same time.**
 
 ## Development
 

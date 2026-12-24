@@ -3,6 +3,8 @@ name = "slack-dm-cleaner"
 version = "0.1.2"
 edition = "2024"
 license = "MIT"
+description = "Bulk delete the Slack messages you sent in DMs and group DMs"
+repository = "https://github.com/thisbok/slack-dm-cleaner"
 publish = false
 
 [features]
