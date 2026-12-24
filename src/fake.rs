@@ -12,6 +12,8 @@ pub struct Fake {
     pub history: Mutex<HashMap<String, Vec<Value>>>,
     /// 다음 chat.delete 한 번을 429로 거절
     pub throttle: Mutex<bool>,
+    /// 대화 내용을 조회하면 돌려줄 오류 (대화, 오류 코드)
+    pub broken: Mutex<HashMap<String, String>>,
 }
 
 fn msg(ts: &str, user: &str, text: &str) -> Value {
@@ -83,6 +85,9 @@ impl Fake {
             "users.list" => json!({"ok": true, "members": [{"id": "GONE", "name": "lee", "deleted": true}]}),
             "users.info" if q["user"] == "GONE" => json!({"ok": true, "user": {"deleted": true, "profile": {"display_name": "Lee"}}}),
             "users.info" => json!({"ok": true, "user": {"name": "you", "profile": {"display_name": "Kim"}}}),
+            "conversations.history" if self.broken.lock().unwrap().contains_key(channel) => {
+                json!({"ok": false, "error": self.broken.lock().unwrap()[channel]})
+            }
             "conversations.history" if channel == "BAD" => json!({"ok": false, "error": "channel_not_found"}),
             "conversations.history" => {
                 // 두 개씩 나눠 주어 페이지 처리까지 확인한다

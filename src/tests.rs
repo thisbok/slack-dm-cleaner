@@ -225,6 +225,23 @@ fn scans_and_deletes_only_selected() {
 }
 
 #[test]
+fn scan_skips_only_unavailable_conversations() {
+    let t = ready();
+    let all = json!({"ids": ["D1", "D2", "G1"]});
+    t.fake.broken.lock().unwrap().insert("D2".into(), "channel_not_found".into());
+    t.ok("scan", all.clone());
+    let job = t.finish();
+    assert_eq!((job.error, job.done), (None, 3));
+    let warning = job.warning.unwrap();
+    assert!(warning.contains("skipped (1)") && warning.ends_with("- Lee [channel_not_found]"), "{warning}");
+    assert_eq!((t.sizes(), t.counts()), (json!({"D1": 3}), json!({"D1": 3, "G1": 0}))); // 모르는 개수를 0으로 적지 않는다
+    // 키 문제처럼 모든 대화에 해당하는 오류는 멈춘다
+    t.fake.broken.lock().unwrap().insert("D2".into(), "token_revoked".into());
+    t.ok("scan", all);
+    assert!(t.finish().error.unwrap().contains("token_revoked"));
+}
+
+#[test]
 fn failed_message_is_reported_and_kept() {
     let t = ready();
     t.fake.history.lock().unwrap().insert("D2".into(), vec![

@@ -40,6 +40,15 @@ impl Error {
         }
     }
 
+    /// 이 대화만 열 수 없고 다른 대화는 계속할 수 있는 오류
+    pub fn is_only_this_conversation(&self) -> bool {
+        matches!(
+            self.code(),
+            "channel_not_found" | "not_in_channel" | "access_denied" | "thread_not_found"
+                | "method_not_supported_for_channel_type"
+        )
+    }
+
     pub fn code(&self) -> &str {
         match self {
             Error::Slack(_, code, _) => code,

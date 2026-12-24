@@ -334,20 +334,39 @@ impl App {
             Ok((total, Box::new(move |app, slack| {
                 app.st().results.clear();
                 let found = slack.parallel(&dms, |d| {
-                    let msgs = dm::find_messages(slack, &d.id, &who.user_id, lo, hi)?;
+                    let msgs = match dm::find_messages(slack, &d.id, &who.user_id, lo, hi) {
+                        Err(e) if e.is_only_this_conversation() => Err(format!("- {} [{}]", d.label, e.code())),
+                        found => Ok(found?),
+                    };
                     app.st().job.done += 1;
                     Ok(msgs)
                 })?;
                 let at = app.now();
+                let mut skipped = vec![];
                 {
                     let mut st = app.st();
+                    let mut results = vec![];
                     let counts = st.counts.get_or_insert_default();
-                    for (d, msgs) in dms.iter().zip(&found) {
-                        counts.insert(d.id.clone(), Count { n: msgs.len(), after: after.clone(), before: before.clone(), at });
+                    for (d, found) in dms.into_iter().zip(found) {
+                        match found {
+                            Ok(msgs) => {
+                                counts.insert(d.id.clone(), Count { n: msgs.len(), after: after.clone(), before: before.clone(), at });
+                                results.push((d, msgs));
+                            }
+                            // 열 수 없는 대화는 개수를 알 수 없으므로 기록하지 않는다
+                            Err(line) => skipped.push(line),
+                        }
                     }
-                    st.results = dms.into_iter().zip(found).collect();
+                    st.results = results;
                 }
                 app.save_counts(&who.account);
+                if !skipped.is_empty() {
+                    let n = skipped.len();
+                    let text = tr!("Slack could not open these conversations, so they were skipped ({n}):", n);
+                    let mut st = app.st();
+                    let lines = st.job.warning.take().into_iter().chain([text]).chain(skipped);
+                    st.job.warning = Some(lines.collect::<Vec<_>>().join("\n"));
+                }
                 Ok(())
             })))
         })

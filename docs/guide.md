@@ -73,6 +73,7 @@ The app must be running at the scheduled time, but you can close its window. If 
 | I cannot find the window | Click the speech bubble icon. On macOS, then choose **Open**. On Windows, also look behind the `^` arrow on the taskbar |
 | "This is not a user token" | You copied a bot token (`xoxb-`). Copy the **User OAuth Token** (`xoxp-`) |
 | "Missing permissions" | Add the listed permissions to your Slack app under **OAuth & Permissions**, then reinstall it to the workspace |
+| "Slack could not open these conversations" (`channel_not_found`) | Slack lists the conversation but does not let your key open it. The app skips it and still shows results from the others |
 | A conversation is missing | Click **Refresh**, set the type to **All conversations**, and clear **Hide conversations with 0 messages** |
 | A new version looks unchanged | Closing the window does not quit the app. Choose **Quit** in the icon's menu, then open the app again |
 | The icon shows `!` or turns red | The last automatic deletion had a problem. Open **Auto-delete** to read the reason |

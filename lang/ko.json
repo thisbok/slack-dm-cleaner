@@ -218,5 +218,6 @@
   "This deletes the Slack key from this computer and turns off auto-delete.": "이 컴퓨터에서 Slack 키를 삭제합니다. 자동 삭제도 꺼집니다.",
   "This app needs the Microsoft Edge WebView2 Runtime. Install it from {url} and open the app again.": "이 앱을 쓰려면 Microsoft Edge WebView2 런타임이 필요합니다. {url} 에서 설치한 뒤 앱을 다시 실행하세요.",
   "Hide conversations with 0 messages": "메시지 0개인 대화 숨기기",
-  "{n} hidden": "{n}개 숨김"
+  "{n} hidden": "{n}개 숨김",
+  "Slack could not open these conversations, so they were skipped ({n}):": "Slack에서 열 수 없는 대화 {n}개는 건너뛰었습니다:"
 }
