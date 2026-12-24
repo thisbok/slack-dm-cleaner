@@ -7,6 +7,10 @@ A simple Python version is in a separate repository: [slack-dm-cleaner](https://
 
 The app starts in English. You can switch to Korean in **Settings**.
 
+![Finding and choosing messages to delete (made-up data)](docs/images/en-main.png)
+
+**[User guide with pictures](docs/guide.md)**: connect Slack, find and delete messages, schedule deletion, solve problems.
+
 ## Install
 
 Download the file for your system from [Releases](https://github.com/thisbok/slack-dm-cleaner-app/releases).
@@ -27,7 +31,7 @@ On Windows the app needs the Microsoft Edge WebView2 Runtime. Windows 11 include
 
 To start the app at login, add it to Login Items in System Settings (macOS), or put a shortcut in the folder that opens with `Win+R` > `shell:startup` (Windows).
 
-Instructions for creating a Slack key are in the app's **Settings** window. You need a User OAuth Token (`xoxp-...`), not a bot token.
+To create a Slack key, follow the [user guide](docs/guide.md#1-connect-slack). You need a User OAuth Token (`xoxp-...`), not a bot token.
 
 ## Behavior
 

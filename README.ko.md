@@ -5,6 +5,10 @@
 내가 보낸 Slack DM/그룹DM 메시지를 골라서, 또는 예약해서 삭제하는 macOS 메뉴바, Windows 트레이 앱 (Rust).
 Python 간단 버전은 별도 저장소 [slack-dm-cleaner](https://github.com/thisbok/slack-dm-cleaner)에 있습니다.
 
+![삭제할 메시지를 찾아 고르는 화면 (지어낸 데이터)](docs/images/ko-main.png)
+
+**[그림으로 보는 사용 안내](docs/guide.ko.md)**: Slack 연결, 메시지 찾기와 삭제, 자동 삭제 예약, 문제 해결
+
 ## 설치
 
 [Releases](https://github.com/thisbok/slack-dm-cleaner-app/releases)에서 OS에 맞는 파일을 받으세요.
@@ -25,7 +29,7 @@ Windows에서는 Microsoft Edge WebView2 런타임이 필요합니다. Windows 1
 
 로그인할 때 자동으로 켜려면 macOS는 시스템 설정의 로그인 항목에 앱을 추가하고, Windows는 `Win+R` > `shell:startup`으로 열리는 폴더에 바로가기를 넣으세요.
 
-Slack 키를 만드는 방법은 앱의 **Settings**(설정) 창에 있습니다. 앱은 처음에 영어로 표시되며, 같은 창의 **Language**에서 한국어로 바꿀 수 있습니다.
+Slack 키를 만드는 방법은 [사용 안내](docs/guide.ko.md#1-slack-연결하기)에 있습니다. 앱은 처음에 영어로 표시되며, **Settings**(설정) 창의 **Language**에서 한국어로 바꿀 수 있습니다.
 
 ## 동작
 
