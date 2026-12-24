@@ -91,7 +91,7 @@ cargo build --release         # Windows: builds target\release\slack-dm-cleaner.
 
 You need Rust 1.92 or later, plus the Xcode Command Line Tools (macOS) or the Visual Studio C++ Build Tools (Windows).
 
-GitHub Actions tests and builds both systems on every pull request and every push to `main`. Pushing a tag such as `v0.1.0` also publishes the files to Releases.
+GitHub Actions tests and builds both systems on every pull request and every push to `main`. To release, push the commit to `main`, then push a tag such as `v0.1.0`. The files that the `main` build made for that commit are published to Releases, without building again.
 
 | File | Contents |
 |---|---|

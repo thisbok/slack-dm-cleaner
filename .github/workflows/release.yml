@@ -1,0 +1,41 @@
+name: Release
+
+# v0.1.0 같은 태그를 올리면, 같은 커밋의 main 빌드(build.yml)가 만든 파일을 Releases에 게시한다.
+# 다시 빌드하지 않는다. main 빌드가 진행 중이면 끝날 때까지 기다린다.
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Wait for the main build of this commit
+        run: |
+          for i in $(seq 12); do
+            run=$(gh run list --workflow build.yml --branch main --event push --commit "$GITHUB_SHA" --limit 1 --json databaseId --jq '.[].databaseId')
+            [ -n "$run" ] && break
+            sleep 10
+          done
+          if [ -z "$run" ]; then
+            echo "::error::No main build for this commit. Push the commit to main first, then re-run this job."
+            exit 1
+          fi
+          gh run watch "$run" --interval 30 > /dev/null || true
+          result=$(gh run view "$run" --json conclusion --jq .conclusion)
+          if [ "$result" != success ]; then
+            echo "::error::The main build did not pass ($result). Re-run its failed jobs, then re-run this job: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$run"
+            exit 1
+          fi
+          gh run download "$run" --dir out
+          ls -l out/*/*
+      - name: Publish
+        run: gh release create "$GITHUB_REF_NAME" out/*/* --verify-tag --generate-notes

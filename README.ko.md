@@ -89,7 +89,7 @@ cargo build --release         # Windows: target\release\slack-dm-cleaner.exe 생
 
 Rust 1.92 이상이 필요하고, macOS는 Xcode 명령줄 도구, Windows는 Visual Studio C++ Build Tools도 필요합니다.
 
-GitHub Actions가 PR과 `main` 푸시마다 두 OS에서 테스트하고 빌드합니다. `v0.1.0` 같은 태그를 올리면 파일이 Releases에도 게시됩니다.
+GitHub Actions가 PR과 `main` 푸시마다 두 OS에서 테스트하고 빌드합니다. 릴리스하려면 커밋을 `main`에 푸시한 뒤 `v0.1.0` 같은 태그를 올리세요. 다시 빌드하지 않고, 그 커밋의 `main` 빌드가 만든 파일을 Releases에 게시합니다.
 
 | 파일 | 내용 |
 |---|---|
